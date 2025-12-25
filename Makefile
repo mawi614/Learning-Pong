@@ -1,6 +1,6 @@
 # Compiler and flags
 CXX = g++
-CXXFLAGS = -Wall -std=c++17 -g
+CXXFLAGS = -Wall -std=c++17 -g -O2
 LDFLAGS = -lgdi32 # Link with gdi32 Library
 
 # Source files

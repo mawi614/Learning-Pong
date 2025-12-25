@@ -78,7 +78,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     LARGE_INTEGER frame_begin_time;
     QueryPerformanceCounter(&frame_begin_time);
 
-    //
+    // Query max cpu cycles per second
     float performance_frequency;
     {
         LARGE_INTEGER perf;
@@ -109,12 +109,13 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
                     u32 vk_code = (u32)message.wParam;
                     bool is_down = ((message.lParam & (1 << 31)) == 0);
 
-// Macro to have less code repetition                    
+// Macro to have less code repetition
+// This setup make the button press only                  
 #define process_button(b, vk)\
 case vk:\
 {\
+    input.buttons[b].changed = is_down != input.buttons[b].is_down;\
     input.buttons[b].is_down = is_down;\
-    input.buttons[b].changed = true;\
 }\
 break;
 
@@ -122,8 +123,8 @@ break;
                     {
                         process_button(BUTTON_UP, VK_UP);
                         process_button(BUTTON_DOWN, VK_DOWN);
-                        process_button(BUTTON_LEFT, VK_LEFT);
-                        process_button(BUTTON_RIGHT, VK_RIGHT);
+                        process_button(BUTTON_W, 'W');
+                        process_button(BUTTON_S, 'S');
                     }
                 }
                 break;
@@ -133,10 +134,7 @@ break;
                     DispatchMessage(&message);
                 break;
             }            
-        }
-        
-        // Render backgorund       
-        clear_screen(render_state, 0xff5500);        
+        }                   
 
         // Simulation
         simulate_game(render_state, &input, delta_time);        
