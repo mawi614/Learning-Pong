@@ -1,11 +1,7 @@
 #include <tchar.h>
-#include "renderer.cpp"
-#include "platform_common.cpp"
 #include "game.cpp"
 
 global_variable bool running = true;
-
-global_variable Render_State render_state;
 
 /// @brief Callback function, used by windows to send messages regarding the window and 
 /// where we process these messages as well.
@@ -55,6 +51,7 @@ LRESULT CALLBACK window_callback(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 /// @brief Windows platform specific code.
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
+    ShowCursor(FALSE);
     // Create window class
     WNDCLASS window_class = {};
     window_class.style = CS_HREDRAW | CS_VREDRAW;
@@ -66,7 +63,16 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 
     // Create the window
     HWND window = CreateWindow(window_class.lpszClassName, _T("Pong"), WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 1280, 720, 0, 0, hInstance, 0);
-
+    {
+        // Fullscreen
+        SetWindowLong(window, GWL_STYLE, GetWindowLong(window, GWL_STYLE) & ~WS_OVERLAPPEDWINDOW);
+        MONITORINFO mi = {sizeof(mi)};
+        GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &mi);
+        SetWindowPos(window, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top,
+            mi.rcMonitor.right - mi.rcMonitor.left,
+            mi.rcMonitor.bottom - mi.rcMonitor.top,
+            SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
     // Create the device context (for drawing graphics to the window)
     HDC hdc = GetDC(window);
 
@@ -123,8 +129,11 @@ break;
                     {
                         process_button(BUTTON_UP, VK_UP);
                         process_button(BUTTON_DOWN, VK_DOWN);
+                        process_button(BUTTON_LEFT, VK_LEFT);
+                        process_button(BUTTON_RIGHT, VK_RIGHT);
                         process_button(BUTTON_W, 'W');
                         process_button(BUTTON_S, 'S');
+                        process_button(BUTTON_ENTER, VK_RETURN);
                     }
                 }
                 break;
@@ -137,7 +146,7 @@ break;
         }                   
 
         // Simulation
-        simulate_game(render_state, &input, delta_time);        
+        simulate_game(&input, delta_time);        
         
         // Copying our data from the buffer to the window buffer using the bitmap info
         StretchDIBits(hdc, 0, 0, render_state.width, render_state.height, 0, 0, render_state.width, render_state.height, render_state.memory, &render_state.bitmapinfo, DIB_RGB_COLORS, SRCCOPY);

@@ -1,3 +1,6 @@
+#include "renderer.cpp"
+#include "platform_common.cpp"
+
 // We define these macros to work more easily with input
 #define is_down(b) input->buttons[b].is_down
 #define pressed(b) (input->buttons[b].is_down && input->buttons[b].changed)
@@ -59,99 +62,141 @@ internal bool aabb_vs_aabb(
     );
 }
 
+enum Gamemode 
+{
+    GM_MENU,
+    GM_GAMEPLAY,
+};
+Gamemode current_gamemode;
+int hot_button;
+bool enemy_is_ai;
+
 // Our game logic goes here
-internal void simulate_game(Render_State render_state, Input * input, float dt)
+internal void simulate_game(Input * input, float dt)
 {
     // Player and adversary accleration in units per second
     float player_1_acc = 0.f;// acceleration
     float player_2_acc = 0.f;
 
     // Render backgorund       
-    clear_screen(render_state, 0xff5500);
-    draw_rect(render_state, 0, 0, arena_half_size_x, arena_half_size_y, 0xffaa33);// arena
+    draw_rect(0, 0, arena_half_size_x, arena_half_size_y, 0xffaa33);// arena
+    draw_arena_borders(arena_half_size_x, arena_half_size_y, 0xff5500);
 
-    // Controls for player_1 and adversary
-#if 0
-    if(is_down(BUTTON_UP)) {player_1_acc += 2000;}
-    if(is_down(BUTTON_DOWN)) {player_1_acc -= 2000;}
-#else
-    //if(ball_pos_y > player_1_pos + 2.f) player_1_acc += 1000;
-    //if(ball_pos_y < player_1_pos - 2.f) player_1_acc -= 1000;
-    player_1_acc = (ball_pos_y - player_1_pos) * 100.f;
-    if(player_1_acc > 1000.f) player_1_acc = 1000.f;
-    if(player_1_acc < -1000.f) player_1_acc = -1000.f;
-#endif
-    if(is_down(BUTTON_W)) {player_2_acc += 2000;}
-    if(is_down(BUTTON_S)) {player_2_acc -= 2000;}
-
-    simulate_player(&player_1_pos, &player_1_vel, player_1_acc, dt);
-    simulate_player(&player_2_pos, &player_2_vel, player_2_acc, dt);
-
-    // Simulate ball
+    // If we are in the game screen
+    if (current_gamemode == GM_GAMEPLAY)
+    {    
+        // Controls for player_1 and adversary
+    if(!enemy_is_ai)
     {
-        // Compute ball movement
-        ball_pos_x += ball_vel_x * dt;
-        ball_pos_y += ball_vel_y * dt;    
-
-        // Compute ball aabb collision
-        // Against player_1
-        if(aabb_vs_aabb(ball_pos_x, ball_pos_y, ball_half_size, ball_half_size, 80.f,
-            player_1_pos, player_half_size_x, player_half_size_y))
-        {
-            ball_pos_x = 80 - player_half_size_x - ball_half_size;// Set position to edge of paddle
-            ball_vel_x *= -1;// Invert velocity
-            
-            // Ball inherits the player_1 paddle's upward speed and influenced by hit position
-            ball_vel_y = player_1_vel * .75 + (ball_pos_y - player_1_pos) * 2.f;
-        }
-        // Against player_2
-        else if(aabb_vs_aabb(ball_pos_x, ball_pos_y, ball_half_size, ball_half_size, -80.f,
-            player_2_pos, player_half_size_x, player_half_size_y))
-        {
-            ball_pos_x = -80 + player_half_size_x + ball_half_size;// Set position to edge of paddle
-            ball_vel_x *= -1;// Invert velocity
-            // Ball inherits the player_1 paddle's upward speed and influenced by hit position
-            ball_vel_y = player_2_vel * .75 + (ball_pos_y - player_2_pos) * 2.f;
-        }
-        // Against arena top and bottom bounds
-        if(ball_pos_y + ball_half_size > arena_half_size_y)
-        {
-            ball_pos_y = arena_half_size_y - ball_half_size;
-            ball_vel_y *= -1;
-        }
-        else if(ball_pos_y - ball_half_size < -arena_half_size_y)
-        {
-            ball_pos_y = -arena_half_size_y + ball_half_size;
-            ball_vel_y *= -1;
-        }
-        // Against arena right and left bounds
-        if(ball_pos_x + ball_half_size > arena_half_size_x)
-        {
-            ball_pos_x = 0.f;
-            ball_pos_y = 0.f;
-            ball_vel_x *= -1;
-            ball_vel_y = 0.f;
-            player_1_score++;// Add score
-        }
-        else if(ball_pos_x - ball_half_size < -arena_half_size_x)
-        {
-            ball_pos_x = 0.f;
-            ball_pos_y = 0.f;
-            ball_vel_x *= -1;
-            ball_vel_y = 0.f;
-            player_2_score++;// Add score
-        }
+        if(is_down(BUTTON_UP)) {player_1_acc += 2000;}
+        if(is_down(BUTTON_DOWN)) {player_1_acc -= 2000;}
     }
-    // Rendering score points
-    draw_number(render_state ,player_1_score, -10, 40, 1.f, 0xbbffbb);
-    draw_number(render_state ,player_2_score, 10, 40, 1.f, 0xbbffbb);
+    else
+    {
+        player_1_acc = (ball_pos_y - player_1_pos) * 100.f;
+        if(player_1_acc > 1000.f) player_1_acc = 1000.f;
+        if(player_1_acc < -1000.f) player_1_acc = -1000.f;
+    }
+    
+        if(is_down(BUTTON_W)) {player_2_acc += 2000;}
+        if(is_down(BUTTON_S)) {player_2_acc -= 2000;}
 
-    // Ball
-    draw_rect(render_state, ball_pos_x, ball_pos_y, ball_half_size, ball_half_size, 0xaaaaaa);
+        simulate_player(&player_1_pos, &player_1_vel, player_1_acc, dt);
+        simulate_player(&player_2_pos, &player_2_vel, player_2_acc, dt);
 
-    // player_1 bar
-    draw_rect(render_state, 80, player_1_pos, player_half_size_x, player_half_size_y, 0xff000000);
+        // Simulate ball
+        {
+            // Compute ball movement
+            ball_pos_x += ball_vel_x * dt;
+            ball_pos_y += ball_vel_y * dt;    
 
-    // player_2 bar
-    draw_rect(render_state, -80, player_2_pos, player_half_size_x, player_half_size_y, 0xff000000);
+            // Compute ball aabb collision
+            // Against player_1
+            if(aabb_vs_aabb(ball_pos_x, ball_pos_y, ball_half_size, ball_half_size, 80.f,
+                player_1_pos, player_half_size_x, player_half_size_y))
+            {
+                ball_pos_x = 80 - player_half_size_x - ball_half_size;// Set position to edge of paddle
+                ball_vel_x *= -1;// Invert velocity
+                
+                // Ball inherits the player_1 paddle's upward speed and influenced by hit position
+                ball_vel_y = player_1_vel * .75 + (ball_pos_y - player_1_pos) * 2.f;
+            }
+            // Against player_2
+            else if(aabb_vs_aabb(ball_pos_x, ball_pos_y, ball_half_size, ball_half_size, -80.f,
+                player_2_pos, player_half_size_x, player_half_size_y))
+            {
+                ball_pos_x = -80 + player_half_size_x + ball_half_size;// Set position to edge of paddle
+                ball_vel_x *= -1;// Invert velocity
+                // Ball inherits the player_1 paddle's upward speed and influenced by hit position
+                ball_vel_y = player_2_vel * .75 + (ball_pos_y - player_2_pos) * 2.f;
+            }
+            // Against arena top and bottom bounds
+            if(ball_pos_y + ball_half_size > arena_half_size_y)
+            {
+                ball_pos_y = arena_half_size_y - ball_half_size;
+                ball_vel_y *= -1;
+            }
+            else if(ball_pos_y - ball_half_size < -arena_half_size_y)
+            {
+                ball_pos_y = -arena_half_size_y + ball_half_size;
+                ball_vel_y *= -1;
+            }
+            // Against arena right and left bounds
+            if(ball_pos_x + ball_half_size > arena_half_size_x)
+            {
+                ball_pos_x = 0.f;
+                ball_pos_y = 0.f;
+                ball_vel_x *= -1;
+                ball_vel_y = 0.f;
+                player_1_score++;// Add score
+            }
+            else if(ball_pos_x - ball_half_size < -arena_half_size_x)
+            {
+                ball_pos_x = 0.f;
+                ball_pos_y = 0.f;
+                ball_vel_x *= -1;
+                ball_vel_y = 0.f;
+                player_2_score++;// Add score
+            }
+        }
+        // Rendering score points
+        draw_number(player_1_score, -10, 40, 1.f, 0xbbffbb);
+        draw_number(player_2_score, 10, 40, 1.f, 0xbbffbb);
+
+        // Ball
+        draw_rect(ball_pos_x, ball_pos_y, ball_half_size, ball_half_size, 0xaaaaaa);
+
+        // player_1 bar
+        draw_rect(80, player_1_pos, player_half_size_x, player_half_size_y, 0xff000000);
+
+        // player_2 bar
+        draw_rect(-80, player_2_pos, player_half_size_x, player_half_size_y, 0xff000000);
+    }
+// We are in the menu
+else
+    { 
+        if(pressed(BUTTON_LEFT) || pressed(BUTTON_RIGHT))
+        {
+            hot_button = !hot_button;
+        }        
+
+        if (pressed(BUTTON_ENTER))
+        {
+            current_gamemode = GM_GAMEPLAY;
+            enemy_is_ai = hot_button ? 0 : 1;
+        }
+        
+        if(hot_button)// Selected button
+        {
+            draw_text("MULTIPLAYER", -80, 10, 1, 0xff0000);
+            draw_text("SINGLE PLAYER", 0, 10, 1, 0xaaaaaa);
+        }
+        else
+        {            
+            draw_text("MULTIPLAYER", -80, 10, 1, 0xaaaaaa);
+            draw_text("SINGLE PLAYER", 0, 10, 1, 0xff0000);
+        }     
+        
+        draw_text("PONG TUTORIAL", -73, 40, 2, 0xffffff);
+    }
 }
